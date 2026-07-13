@@ -86,8 +86,7 @@ npm run validate     # compara aproveitamento real vs. Zero Sobra (dataset em va
       casos extremos do briefing — `src/lib/optimizer/optimize.test.ts`.
 - [x] Harness de validação (`npm run validate`) pronto, aguardando dataset
       real (~20 ordens) em `src/lib/optimizer/validation/cases/*.json`.
-- [ ] **Aguardando aprovação do plano de implementação da heurística**
-      antes de codar `optimize()`.
+- [x] Plano de implementação da heurística aprovado pelo usuário (2026-07-13).
 - [ ] Implementação do algoritmo (First Fit Decreasing + árvore de cortes
       guilhotina).
 - [ ] Todos os testes unitários passando.
@@ -96,6 +95,16 @@ npm run validate     # compara aproveitamento real vs. Zero Sobra (dataset em va
 ### Fase 2 — Produto (PWA)
 
 Não iniciada. Aguarda aprovação da Fase 1.
+
+**Presets de chapa confirmados pelo usuário (2026-07-13)** — substituem os
+exemplos genéricos do briefing original (2200×3210, 1800×2600, 2000×3000).
+Usar estes na tela de seleção de chapa:
+
+- 2400 × 3300 mm
+- 2134 × 3658 mm
+- 2140 × 3300 mm
+- 2400 × 3600 mm
+- 2400 × 3210 mm
 
 ### Fase 3 — Auth + monetização
 
