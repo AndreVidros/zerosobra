@@ -47,6 +47,23 @@ registrada aqui.
   quando houver componentes React para testar (Fase 2).
 - **`tsx` como dependência de dev** para rodar `validation/run.ts`
   diretamente em TypeScript via `npm run validate`, sem etapa de build.
+- **`utilizationPct` é calculado sobre a área TOTAL da chapa** (`sheet.width
+  × sheet.height`), não só a área útil pós-refilo. Decisão confirmada com o
+  usuário: é assim que um vidraceiro pensa o aproveitamento na prática, e
+  permite comparar direto com o `realUtilizationPct` do dataset real.
+- **`waste` inclui a área do `trimMargin`**, além das sobras menores que
+  `minOffcutSize` e da perda de `kerf`. Decisão confirmada com o usuário.
+  Garante o invariante testável: soma das áreas das peças posicionadas +
+  `waste` + soma dos `offcuts` = área total da chapa (mod arredondamento).
+- **Algoritmo**: First Fit Decreasing sobre árvore guilhotina de retângulos
+  livres. Peças ordenadas por área decrescente (empate: maior dimensão
+  decrescente, depois ordem de entrada). Busca "first fit" nos retângulos
+  livres na ordem em que aparecem na lista; ao encaixar uma peça, o
+  retângulo é dividido em até 2 novos (corte horizontal de largura total
+  primeiro, depois corte vertical só na altura da peça), que substituem o
+  retângulo consumido na mesma posição da lista — prioriza preencher a
+  região atual antes de abrir uma frente nova. Sem cortes explícitos para
+  o refilo das bordas (assumido como operação separada).
 
 ## Comandos
 
