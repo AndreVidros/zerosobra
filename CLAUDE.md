@@ -1,0 +1,90 @@
+# Zero Sobra
+
+Micro SaaS PWA mobile-first que otimiza o corte de chapas de vidro para
+vidraçarias pequenas: o usuário informa a chapa e a lista de peças, o app
+gera o plano de corte visual com máximo aproveitamento e lista de sobras.
+
+## Stack
+
+- Next.js 15 (App Router) + TypeScript estrito
+- Supabase (auth + Postgres) — a partir da Fase 3
+- Tailwind CSS + shadcn/ui — a partir da Fase 2
+- PWA (manifest + service worker) — a partir da Fase 2
+- Vitest — testes
+- Mercado Pago — apenas na Fase 3
+
+Nenhuma dependência além dessa lista deve ser adicionada sem justificativa
+registrada aqui.
+
+## Arquitetura
+
+- `src/lib/optimizer/` — motor de otimização de corte. Pacote **puro**:
+  sem import de React, Next.js, Supabase ou qualquer coisa de UI/banco.
+  Roda igual em Node (testes, script de validação) e no browser (client-side
+  no fluxo do produto, Fase 2). Import via alias `@/lib/optimizer`.
+  - `types.ts` — contratos de entrada/saída (`Sheet`, `Piece`,
+    `OptimizerConfig`, `CutPlan`, `Placement`, `Cut`, `Offcut`).
+  - `index.ts` — função `optimize(sheet, pieces, config): CutPlan`.
+  - `validation/` — harness para comparar o aproveitamento do Zero Sobra
+    contra ordens reais da vidraçaria (`npm run validate`). Casos ficam em
+    `validation/cases/*.json` (fora do escopo do código, fornecidos pelo
+    usuário).
+- `src/app/` — rotas Next.js (App Router). Vazio/scaffold padrão até a Fase 2.
+
+## Decisões técnicas
+
+- **`lib/optimizer` mora em `src/lib/optimizer`, não em `/lib` na raiz.**
+  O projeto foi criado com `--src-dir`, então o alias `@/*` aponta para
+  `./src/*`. Para manter `@/lib/optimizer` funcionando e não ter dois
+  diretórios-raiz de código-fonte (`/lib` e `/src`), o pacote do otimizador
+  vive dentro de `src/`. Continua isolado de UI/banco — a localização no
+  disco não muda o contrato de pureza do pacote.
+- **Next.js fixado em 15.5.20.** `create-next-app@latest` instala a versão
+  mais recente disponível (16.x); o briefing exige Next 15 explicitamente
+  ("obrigatória — não substituir"), então a versão foi fixada manualmente.
+- **Vitest sem ambiente jsdom na Fase 1.** O otimizador é lógica pura, os
+  testes rodam em `environment: "node"`. jsdom/testing-library só entram
+  quando houver componentes React para testar (Fase 2).
+- **`tsx` como dependência de dev** para rodar `validation/run.ts`
+  diretamente em TypeScript via `npm run validate`, sem etapa de build.
+
+## Comandos
+
+```bash
+npm run dev          # servidor Next.js em desenvolvimento
+npm run build        # build de produção
+npm run lint         # eslint
+npm test             # roda a suíte Vitest uma vez
+npm run test:watch   # Vitest em modo watch
+npm run validate     # compara aproveitamento real vs. Zero Sobra (dataset em validation/cases/)
+```
+
+## Estado das fases
+
+### Fase 1 — Motor de otimização (EM ANDAMENTO)
+
+- [x] Projeto Next.js 15 estruturado (TypeScript estrito, Tailwind, ESLint).
+- [x] Tipos de `src/lib/optimizer/types.ts` definidos conforme o briefing.
+- [x] Testes unitários vazios (`it.todo`) cobrindo as regras críticas e os
+      casos extremos do briefing — `src/lib/optimizer/optimize.test.ts`.
+- [x] Harness de validação (`npm run validate`) pronto, aguardando dataset
+      real (~20 ordens) em `src/lib/optimizer/validation/cases/*.json`.
+- [ ] **Aguardando aprovação do plano de implementação da heurística**
+      antes de codar `optimize()`.
+- [ ] Implementação do algoritmo (First Fit Decreasing + árvore de cortes
+      guilhotina).
+- [ ] Todos os testes unitários passando.
+- [ ] `npm run validate` rodado contra o dataset real.
+
+### Fase 2 — Produto (PWA)
+
+Não iniciada. Aguarda aprovação da Fase 1.
+
+### Fase 3 — Auth + monetização
+
+Não iniciada. Aguarda aprovação da Fase 2.
+
+## Backlog
+
+Ideias fora do escopo de cada fase vão para [`BACKLOG.md`](./BACKLOG.md), não
+são implementadas por conta própria.
