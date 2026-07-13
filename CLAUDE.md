@@ -24,7 +24,17 @@ registrada aqui.
   no fluxo do produto, Fase 2). Import via alias `@/lib/optimizer`.
   - `types.ts` — contratos de entrada/saída (`Sheet`, `Piece`,
     `OptimizerConfig`, `CutPlan`, `Placement`, `Cut`, `Offcut`).
-  - `index.ts` — função `optimize(sheet, pieces, config): CutPlan`.
+  - `internal.ts` — implementação interna (não exportada pelo barrel):
+    achatamento/ordenação FFD das peças, árvore guilhotina de retângulos
+    livres (`pack`), classificação de sobras.
+  - `index.ts` — API pública: reexporta `types.ts` e a função
+    `optimize(sheet, pieces, config): CutPlan`, que orquestra `internal.ts`
+    e aplica o offset do `trimMargin` nas coordenadas de saída.
+  - `test-helpers.ts` — utilitários só de teste: checagem cega (sem usar
+    nada do algoritmo de produção) de sobreposição, limites da chapa e
+    separabilidade guilhotina recursiva, usados para validar o invariante
+    "todo corte atravessa a sub-região inteira" a partir só das peças
+    posicionadas.
   - `validation/` — harness para comparar o aproveitamento do Zero Sobra
     contra ordens reais da vidraçaria (`npm run validate`). Casos ficam em
     `validation/cases/*.json` (fora do escopo do código, fornecidos pelo
@@ -82,15 +92,16 @@ npm run validate     # compara aproveitamento real vs. Zero Sobra (dataset em va
 
 - [x] Projeto Next.js 15 estruturado (TypeScript estrito, Tailwind, ESLint).
 - [x] Tipos de `src/lib/optimizer/types.ts` definidos conforme o briefing.
-- [x] Testes unitários vazios (`it.todo`) cobrindo as regras críticas e os
-      casos extremos do briefing — `src/lib/optimizer/optimize.test.ts`.
 - [x] Harness de validação (`npm run validate`) pronto, aguardando dataset
       real (~20 ordens) em `src/lib/optimizer/validation/cases/*.json`.
 - [x] Plano de implementação da heurística aprovado pelo usuário (2026-07-13).
-- [ ] Implementação do algoritmo (First Fit Decreasing + árvore de cortes
-      guilhotina).
-- [ ] Todos os testes unitários passando.
-- [ ] `npm run validate` rodado contra o dataset real.
+- [x] Implementação do algoritmo (First Fit Decreasing + árvore de cortes
+      guilhotina) em `src/lib/optimizer/internal.ts` + `index.ts`.
+- [x] Todos os testes unitários passando (15/15) — regras críticas e casos
+      extremos do briefing, incluindo checagem cega de separabilidade
+      guilhotina e ausência de sobreposição (`src/lib/optimizer/test-helpers.ts`).
+- [ ] `npm run validate` rodado contra o dataset real (aguardando os ~20
+      arquivos `.json` com ordens reais da vidraçaria).
 
 ### Fase 2 — Produto (PWA)
 
