@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDraft } from "@/lib/draft/draft-context";
+import { useAuth } from "@/lib/auth/auth-context";
+import { saveCutPlan } from "@/app/actions/cut-plans";
 import { optimizeMultiSheet, type CutPlan, type Sheet } from "@/lib/optimizer";
 import { CutPlanSvg } from "@/components/cut-plan-svg";
 import { Badge } from "@/components/ui/badge";
@@ -43,7 +45,10 @@ function SheetResult({ sheet, plan, index, total }: { sheet: Sheet; plan: CutPla
 
 export default function ResultadoPage() {
   const router = useRouter();
+  const { email } = useAuth();
   const { draft, hydrated } = useDraft();
+  const [salvando, setSalvando] = useState(false);
+  const [salvo, setSalvo] = useState(false);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -63,6 +68,14 @@ export default function ResultadoPage() {
 
   if (!draft.sheet || !result) {
     return <div className="flex flex-1 items-center justify-center text-muted-foreground">Carregando…</div>;
+  }
+
+  async function handleSalvar() {
+    if (!draft.sheet || !result) return;
+    setSalvando(true);
+    const outcome = await saveCutPlan({ sheet: draft.sheet, pieces: draft.pieces, config: draft.config, result });
+    setSalvando(false);
+    if (outcome.ok) setSalvo(true);
   }
 
   const sheetArea = draft.sheet.width * draft.sheet.height;
@@ -116,9 +129,16 @@ export default function ResultadoPage() {
         ))}
       </div>
 
-      <Button size="lg" className="mt-auto" onClick={() => router.push("/compartilhar")}>
-        Compartilhar
-      </Button>
+      <div className="mt-auto flex flex-col gap-3">
+        {email && (
+          <Button variant="outline" disabled={salvando || salvo} onClick={handleSalvar}>
+            {salvo ? "Salvo no histórico" : salvando ? "Salvando…" : "Salvar no histórico"}
+          </Button>
+        )}
+        <Button size="lg" onClick={() => router.push("/compartilhar")}>
+          Compartilhar
+        </Button>
+      </div>
     </div>
   );
 }

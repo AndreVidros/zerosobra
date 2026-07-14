@@ -4,14 +4,19 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, Trash2 } from "lucide-react";
 import { useDraft } from "@/lib/draft/draft-context";
+import { useAuth } from "@/lib/auth/auth-context";
+import { consumeAnonymousUsage } from "@/lib/usage/anonymous-usage";
+import { consumeQuota } from "@/app/actions/usage";
 import { PieceRowForm } from "@/components/piece-row-form";
 import { Button } from "@/components/ui/button";
 import type { Piece } from "@/lib/optimizer";
 
 export default function PecasPage() {
   const router = useRouter();
+  const { email } = useAuth();
   const { draft, addPiece, updatePiece, removePiece } = useDraft();
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [gerando, setGerando] = useState(false);
 
   function handleSubmit(piece: Piece) {
     if (editingIndex !== null) {
@@ -29,6 +34,27 @@ export default function PecasPage() {
   }
 
   const editingPiece = editingIndex !== null ? draft.pieces[editingIndex] : undefined;
+
+  async function handleGerarPlano() {
+    setGerando(true);
+
+    if (!email) {
+      const allowed = consumeAnonymousUsage();
+      if (!allowed) {
+        router.push(`/login?next=${encodeURIComponent("/pecas")}`);
+        return;
+      }
+      router.push("/resultado");
+      return;
+    }
+
+    const result = await consumeQuota();
+    if (!result.allowed) {
+      router.push("/assinar");
+      return;
+    }
+    router.push("/resultado");
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 pt-4">
@@ -85,8 +111,8 @@ export default function PecasPage() {
         </div>
       )}
 
-      <Button size="lg" disabled={draft.pieces.length === 0} onClick={() => router.push("/resultado")} className="mt-auto">
-        Gerar plano de corte
+      <Button size="lg" disabled={draft.pieces.length === 0 || gerando} onClick={handleGerarPlano} className="mt-auto">
+        {gerando ? "Gerando…" : "Gerar plano de corte"}
       </Button>
     </div>
   );

@@ -47,16 +47,45 @@ registrada aqui.
   - `layout.tsx` — fontes, manifest/theme-color, registro do service worker.
   - `page.tsx` — `redirect("/chapa")`; o app é a ferramenta, sem landing page.
   - `(fluxo)/` — route group com as 4 telas do fluxo (não aparece na URL):
-    `layout.tsx` (envolve com `DraftProvider` + `StepProgress`), `chapa/`,
-    `pecas/`, `resultado/`, `compartilhar/`.
-- `src/lib/draft/` — estado do rascunho da sessão (sem login/histórico —
-  isso é Fase 3). `draft-context.tsx` expõe `DraftProvider`/`useDraft()`
-  via `useReducer` sincronizado com `localStorage` (chave
-  `zero-sobra:draft`); `draft-types.ts` define o formato do rascunho.
+    `layout.tsx` (envolve com `AuthProvider` + `DraftProvider` +
+    `SessionIndicator` + `StepProgress`), `chapa/`, `pecas/`, `resultado/`,
+    `compartilhar/`.
+  - `login/page.tsx` — formulário de magic link (client component).
+  - `auth/confirm/route.ts` — troca o magic link por sessão.
+  - `assinar/page.tsx` + `assinar-client.tsx` — paywall (checa sessão
+    server-side, redireciona pro `/login` se anônimo; a UI interativa é
+    um client component separado).
+  - `historico/page.tsx` + `historico/[id]/page.tsx` — lista e detalhe dos
+    planos salvos (Server Components, RLS garante isolamento por usuário).
+  - `api/mercadopago/webhook/route.ts` — recebe confirmação de pagamento.
+  - `actions/` — Server Actions: `auth.ts` (signOut), `usage.ts`
+    (consumeQuota), `checkout.ts` (cria Preference/PreApproval),
+    `cut-plans.ts` (salva no histórico).
+- `src/lib/draft/` — estado do rascunho da sessão atual (chapa/peças/config
+  em edição), independente de login. `draft-context.tsx` expõe
+  `DraftProvider`/`useDraft()` via `useReducer` sincronizado com
+  `localStorage` (chave `zero-sobra:draft`); `draft-types.ts` define o
+  formato do rascunho.
+- `src/lib/auth/auth-context.tsx` — `AuthProvider`/`useAuth()`: repassa o
+  e-mail da sessão (resolvido server-side no layout do fluxo) pros client
+  components do fluxo, sem fetch/flicker extra.
+- `src/lib/usage/anonymous-usage.ts` — contador de free tier em
+  `localStorage` pra quem ainda não logou (`zero-sobra:usage`).
+- `src/lib/supabase/` — `client.ts` (browser), `server.ts` (Server
+  Components/Actions/Route Handlers, RLS ativo), `admin.ts` (service role,
+  ignora RLS — só usado no webhook), `middleware.ts` (helper chamado por
+  `src/middleware.ts`, revalida sessão a cada request).
+- `src/lib/mercadopago/` — `client.ts` (`MercadoPagoConfig`),
+  `webhook-signature.ts` (validação HMAC manual — o SDK não traz isso
+  pronto).
+- `supabase/migrations/0001_auth_billing.sql` — schema + RLS + a função
+  `check_and_consume_quota()` (ver decisões abaixo). Roda manualmente no
+  SQL Editor do painel Supabase — não crio/aplico migrations no banco do
+  usuário automaticamente.
 - `src/components/` — `cut-plan-svg.tsx` (desenho do plano, reusado em
-  `/resultado` e `/compartilhar`), `sheet-preset-grid.tsx`,
-  `piece-row-form.tsx`, `step-progress.tsx`, `register-sw.tsx`, e
-  `ui/` (gerados pelo shadcn).
+  `/resultado`, `/compartilhar` e `/historico/[id]`), `sheet-preset-grid.tsx`,
+  `piece-row-form.tsx`, `step-progress.tsx`, `register-sw.tsx`,
+  `session-indicator.tsx`, e `ui/` (gerados pelo shadcn).
 - `public/manifest.json` + `public/sw.js` + `public/icons/` — PWA (ver
   decisão abaixo).
 
@@ -149,6 +178,81 @@ registrada aqui.
   `DEFAULT_OPTIMIZER_CONFIG`) impediam isso. Os defaults continuam os
   mesmos (kerf 3mm, refilo 10mm, sobra mínima 150mm) — só ficaram visíveis
   e editáveis, incluindo poder zerar pra testar um cenário sem perda.
+- **Login por magic link (e-mail), não OTP por telefone** — decisão do
+  usuário (2026-07-14): mais simples de configurar (sem provedor de
+  SMS/WhatsApp pago) pra começar; dá pra trocar depois sem afetar o resto
+  da Fase 3.
+- **`@supabase/ssr` (não `@supabase/auth-helpers-nextjs`, que está
+  obsoleto)**, com `@supabase/supabase-js` e `mercadopago` — os 3 pacotes
+  novos da Fase 3, ambos no stack já aprovado (Supabase + Mercado Pago).
+- **Magic link usa `verifyOtp({ token_hash, type: "email" })` numa rota
+  própria (`/auth/confirm`), não `exchangeCodeForSession(code)`.** Esse
+  segundo método é do fluxo OAuth/PKCE e quebra com prefetch automático de
+  link em clientes de e-mail corporativos. **Requer configurar
+  manualmente** o template "Magic Link" no painel Supabase (Authentication
+  → Email Templates) pra apontar pra:
+  `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next={{ .RedirectTo }}`
+  em vez do `{{ .ConfirmationURL }}` padrão. Sem isso o login não funciona.
+- **`getClaims()` em vez de `getUser()` no middleware** (`src/lib/supabase/middleware.ts`) —
+  é a recomendação atual da Supabase (2026). Valida o JWT localmente sem
+  round-trip de rede se o projeto usa chaves de assinatura assimétricas;
+  cai pra uma chamada de rede (equivalente a `getUser()`) em projetos mais
+  antigos com segredo HS256 legado. Funciona nos dois casos — só muda a
+  performance. Vale checar em Project Settings → API → JWT Keys se dá pra
+  migrar pra chave assimétrica.
+- **`src/middleware.ts`, não `src/proxy.ts`.** O Next.js 16 renomeou
+  `middleware.ts` → `proxy.ts`, mas o projeto está fixado em 15.5.20 — essa
+  troca não se aplica aqui. Fica em `src/` por causa do `--src-dir`.
+- **Nomes de env var (`NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`)
+  mantidos mesmo com a Supabase migrando pro formato novo de chave
+  (`sb_publishable_...`/`sb_secret_...`).** As funções `createBrowserClient`/
+  `createServerClient` aceitam qualquer um dos dois formatos como string —
+  só o valor muda, não o nome da variável nem o código.
+- **`check_and_consume_quota()` é uma função Postgres (`security definer`),
+  não lógica no client.** Faz atomicamente, nessa ordem: (1) libera sem
+  contar se houver assinatura ativa; (2) consome 1 crédito se houver
+  pacote avulso com saldo; (3) senão, confere/incrementa `usage_counters`
+  do mês contra o limite de 3. Ficar no banco evita que o client
+  manipule o próprio contador (não há policy de insert/update direta nas
+  tabelas `usage_counters`/`subscriptions` — só essa função, ou o client
+  `admin` do webhook).
+- **Contador de free tier incrementa no clique de "Gerar plano de corte"**,
+  não a cada visita/recomputo de `/resultado`. Regenerar um plano conta
+  como um novo uso — decisão simples e deliberada, evita ter que rastrear
+  "planos distintos" pra decidir o que conta.
+- **Anônimo usa `localStorage` (`zero-sobra:usage`), sem correlação com o
+  contador server-side.** É contornável limpando o localStorage — decisão
+  aceita conscientemente: o público (pequenas vidraçarias) não tem
+  incentivo forte pra isso, e não vale a engenharia extra de
+  fingerprinting/anti-abuso pra esse estágio do produto.
+- **Dois produtos Mercado Pago diferentes, não um só**: pacote avulso
+  (R$19/5 planos) usa `Preference` (Checkout Pro, pagamento único);
+  assinatura (R$39/mês) usa `PreApproval` (produto de recorrência nativo,
+  endpoint `/preapproval`, separado do Checkout Pro). Cada um tem seu
+  próprio fluxo de criação em `src/app/actions/checkout.ts`.
+- **Webhook do Mercado Pago valida a assinatura HMAC-SHA256 manualmente**
+  (`src/lib/mercadopago/webhook-signature.ts`) — o SDK oficial não traz um
+  validador pronto. Formato: header `x-signature` (`ts=...,v1=...`) +
+  `x-request-id`, manifesto `id:{data.id em minúsculas};request-id:...;ts:...;`,
+  comparação com `crypto.timingSafeEqual`. **Nunca confia no status do
+  corpo da notificação** — sempre rebusca o payment/preapproval na API do
+  Mercado Pago pelo id antes de atualizar `subscriptions`. Sandbox e
+  produção têm segredos de webhook diferentes (não reaproveitar).
+- **`subscriptions.mercado_pago_id` é `unique`**, e o webhook faz `upsert`
+  nele — idempotente contra reentrega de webhook (Mercado Pago reenvia se
+  não receber 200 a tempo). Pacote usa `ignoreDuplicates: true` (compra
+  duplicada notificada 2x não duplica os créditos); assinatura faz
+  upsert normal (cada renovação atualiza `current_period_end` na mesma
+  linha).
+- **`/chapa`, `/pecas`, `/resultado`, `/compartilhar`, `/assinar`,
+  `/historico` viraram rotas dinâmicas (`ƒ`), não mais estáticas (`○`),** a
+  partir da Fase 3 — consequência de `(fluxo)/layout.tsx` chamar
+  `createClient()`/`cookies()` pra saber se tem sessão. Não afeta o
+  service worker (`networkFirst` já lida com HTML gerado por request,
+  offline continua funcionando após o primeiro load).
+- **`.env.local` não versionado** (`.env.local.example` documenta os nomes).
+  Credenciais do usuário nunca passam pelo chat — ele preenche o arquivo
+  diretamente.
 
 ## Comandos
 
@@ -180,7 +284,7 @@ npm run validate     # compara aproveitamento real vs. Zero Sobra (dataset em va
       do usuário (2026-07-13)** pra seguir direto pra Fase 2. Pendente,
       não descartado; rodar assim que houver os arquivos `.json`.
 
-### Fase 2 — Produto (PWA) (EM ANDAMENTO — implementado, aguardando aprovação)
+### Fase 2 — Produto (PWA) (APROVADA pelo usuário em 2026-07-14)
 
 **Presets de chapa confirmados pelo usuário (2026-07-13)** — substituem os
 exemplos genéricos do briefing original (2200×3210, 1800×2600, 2000×3000):
@@ -206,12 +310,35 @@ exemplos genéricos do briefing original (2200×3210, 1800×2600, 2000×3000):
       coube em nenhuma chapa e cenário exigindo 3 chapas.
 - [x] `npx tsc --noEmit`, `npm run lint`, `npm test` (20/20) e
       `npm run build` limpos.
-- [ ] **Aguardando aprovação do usuário** dos critérios de aceite da Fase 2
-      antes de avançar pra Fase 3.
+- [x] **Aprovado pelo usuário (2026-07-14)** — seguir pra Fase 3.
 
-### Fase 3 — Auth + monetização
+### Fase 3 — Auth + monetização (EM ANDAMENTO — código pronto, aguardando credenciais reais)
 
-Não iniciada. Aguarda aprovação da Fase 2.
+- [x] Plano da Fase 3 pesquisado e aprovado pelo usuário (2026-07-14) —
+      decisões: login por magic link, `@supabase/ssr`, `mercadopago` SDK.
+- [x] Clients Supabase (`client.ts`/`server.ts`/`admin.ts`) + `middleware.ts`.
+- [x] Migration SQL (`supabase/migrations/0001_auth_billing.sql`) — schema,
+      RLS, função `check_and_consume_quota()`.
+- [x] Login por magic link (`/login`, `/auth/confirm`) + indicador de
+      sessão no header do fluxo.
+- [x] Gate do free tier: `localStorage` pra anônimo, RPC atômica pra
+      logado, plugado no botão "Gerar plano de corte".
+- [x] Paywall Mercado Pago (`/assinar`): `Preference` (pacote avulso) e
+      `PreApproval` (assinatura), webhook com validação HMAC.
+- [x] Histórico (`/historico`, `/historico/[id]`) + botão "Salvar no
+      histórico" em `/resultado`.
+- [x] `npx tsc --noEmit`, `npm run lint`, `npm test` (20/20) e
+      `npm run build` limpos (rotas do fluxo viraram dinâmicas — ver
+      decisão acima).
+- [ ] **Bloqueado em credenciais reais** — aguardando o usuário:
+      1. Preencher `.env.local` com as credenciais do projeto Supabase
+         já existente (`.env.local.example` documenta os nomes).
+      2. Customizar o template de e-mail "Magic Link" no painel Supabase
+         (ver decisão técnica acima — sem isso o login não funciona).
+      3. Criar a sandbox Mercado Pago (conta seller + buyer de teste) e
+         preencher `MP_ACCESS_TOKEN`/`MP_WEBHOOK_SECRET`.
+- [ ] Testar fim-a-fim: anônimo → estoura free tier → login → paywall →
+      pagamento sandbox → plano liberado (critério de aceite da Fase 3).
 
 ## Backlog
 
