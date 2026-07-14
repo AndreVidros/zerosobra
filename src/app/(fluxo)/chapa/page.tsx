@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ChevronDown } from "lucide-react";
 import { useDraft } from "@/lib/draft/draft-context";
+import { DEFAULT_OPTIMIZER_CONFIG } from "@/lib/optimizer";
 import { SheetPresetGrid, type SheetPreset } from "@/components/sheet-preset-grid";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,7 +25,7 @@ const ESPESSURAS_COMUNS = [4, 6, 8, 10, 12];
 
 export default function ChapaPage() {
   const router = useRouter();
-  const { draft, setSheet, hydrated } = useDraft();
+  const { draft, setSheet, setConfig, hydrated } = useDraft();
 
   const [custom, setCustom] = useState(false);
   const [width, setWidth] = useState("");
@@ -31,14 +33,24 @@ export default function ChapaPage() {
   const [thickness, setThickness] = useState("");
   const [material, setMaterial] = useState("");
 
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [kerf, setKerf] = useState(String(DEFAULT_OPTIMIZER_CONFIG.kerf));
+  const [trimMargin, setTrimMargin] = useState(String(DEFAULT_OPTIMIZER_CONFIG.trimMargin));
+  const [minOffcutSize, setMinOffcutSize] = useState(String(DEFAULT_OPTIMIZER_CONFIG.minOffcutSize));
+
   // Preenche o formulário com o rascunho salvo, uma vez, quando o localStorage termina de carregar.
   useEffect(() => {
-    if (!hydrated || !draft.sheet) return;
-    setWidth(String(draft.sheet.width));
-    setHeight(String(draft.sheet.height));
-    setThickness(String(draft.sheet.thickness));
-    setMaterial(draft.sheet.material);
-    setCustom(!PRESETS.some((p) => p.width === draft.sheet!.width && p.height === draft.sheet!.height));
+    if (!hydrated) return;
+    if (draft.sheet) {
+      setWidth(String(draft.sheet.width));
+      setHeight(String(draft.sheet.height));
+      setThickness(String(draft.sheet.thickness));
+      setMaterial(draft.sheet.material);
+      setCustom(!PRESETS.some((p) => p.width === draft.sheet!.width && p.height === draft.sheet!.height));
+    }
+    setKerf(String(draft.config.kerf));
+    setTrimMargin(String(draft.config.trimMargin));
+    setMinOffcutSize(String(draft.config.minOffcutSize));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated]);
 
@@ -53,6 +65,17 @@ export default function ChapaPage() {
     setSheet({ width: widthNum, height: heightNum, thickness: thicknessNum, material: materialTrim });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [widthNum, heightNum, thicknessNum, materialTrim, sheetValid]);
+
+  const kerfNum = Number(kerf);
+  const trimMarginNum = Number(trimMargin);
+  const minOffcutSizeNum = Number(minOffcutSize);
+  const configValid = kerfNum >= 0 && trimMarginNum >= 0 && minOffcutSizeNum >= 0;
+
+  useEffect(() => {
+    if (!configValid) return;
+    setConfig({ kerf: kerfNum, trimMargin: trimMarginNum, minOffcutSize: minOffcutSizeNum });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kerfNum, trimMarginNum, minOffcutSizeNum, configValid]);
 
   function selectPreset(preset: SheetPreset) {
     setCustom(false);
@@ -162,6 +185,56 @@ export default function ChapaPage() {
           </div>
         </CardContent>
       </Card>
+
+      <div>
+        <button
+          type="button"
+          onClick={() => setShowAdvanced((v) => !v)}
+          className="flex w-full items-center justify-between py-1 text-sm font-medium text-muted-foreground"
+        >
+          Configurações avançadas
+          <ChevronDown className={cn("size-4 transition-transform", showAdvanced && "rotate-180")} />
+        </button>
+
+        {showAdvanced && (
+          <Card className="mt-2">
+            <CardContent className="flex flex-col gap-4">
+              <p className="text-xs text-muted-foreground">
+                Afetam quanto material é aproveitado. Os valores default (3mm de espessura de corte e 10mm de
+                refilo) já refletem a prática real — mude só se souber o que está fazendo.
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="kerf">Espess. corte (mm)</Label>
+                  <Input id="kerf" type="number" inputMode="decimal" min={0} value={kerf} onChange={(e) => setKerf(e.target.value)} />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="trim">Refilo (mm)</Label>
+                  <Input
+                    id="trim"
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    value={trimMargin}
+                    onChange={(e) => setTrimMargin(e.target.value)}
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="min-offcut">Sobra mín. (mm)</Label>
+                  <Input
+                    id="min-offcut"
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    value={minOffcutSize}
+                    onChange={(e) => setMinOffcutSize(e.target.value)}
+                  />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+      </div>
 
       <Button size="lg" disabled={!sheetValid} onClick={() => router.push("/pecas")} className="mt-auto">
         Próximo

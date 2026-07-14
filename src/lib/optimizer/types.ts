@@ -71,3 +71,15 @@ export interface CutPlan {
   utilizationPct: number; // % de aproveitamento da chapa
   unplacedPieces: Piece[]; // peças que não couberam (nunca falhe silenciosamente)
 }
+
+/**
+ * Plano de corte distribuído em uma ou mais chapas do mesmo tipo — usado
+ * quando as peças não cabem numa única chapa. `unplacedPieces` só contém
+ * peças que não coube em NENHUMA chapa (ex: maior que a própria chapa em
+ * qualquer orientação); qualquer peça que só precisou de uma chapa extra
+ * já aparece posicionada em algum `plans[i]`.
+ */
+export interface MultiSheetPlan {
+  plans: CutPlan[]; // um CutPlan por chapa usada, na ordem em que foram preenchidas
+  unplacedPieces: Piece[];
+}

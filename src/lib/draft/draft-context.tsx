@@ -1,13 +1,14 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from "react";
-import type { Piece, Sheet } from "@/lib/optimizer";
+import type { OptimizerConfig, Piece, Sheet } from "@/lib/optimizer";
 import { EMPTY_DRAFT, type DraftState } from "./draft-types";
 
 const STORAGE_KEY = "zero-sobra:draft";
 
 type DraftAction =
   | { type: "setSheet"; sheet: Sheet }
+  | { type: "setConfig"; config: OptimizerConfig }
   | { type: "addPiece"; piece: Piece }
   | { type: "updatePiece"; index: number; piece: Piece }
   | { type: "removePiece"; index: number }
@@ -18,6 +19,8 @@ function draftReducer(state: DraftState, action: DraftAction): DraftState {
   switch (action.type) {
     case "setSheet":
       return { ...state, sheet: action.sheet };
+    case "setConfig":
+      return { ...state, config: action.config };
     case "addPiece":
       return { ...state, pieces: [...state.pieces, action.piece] };
     case "updatePiece":
@@ -38,6 +41,7 @@ interface DraftContextValue {
   /** true depois que o rascunho salvo em localStorage (se houver) já foi carregado. */
   hydrated: boolean;
   setSheet: (sheet: Sheet) => void;
+  setConfig: (config: OptimizerConfig) => void;
   addPiece: (piece: Piece) => void;
   updatePiece: (index: number, piece: Piece) => void;
   removePiece: (index: number) => void;
@@ -74,6 +78,7 @@ export function DraftProvider({ children }: { children: ReactNode }) {
       draft,
       hydrated,
       setSheet: (sheet) => dispatch({ type: "setSheet", sheet }),
+      setConfig: (config) => dispatch({ type: "setConfig", config }),
       addPiece: (piece) => dispatch({ type: "addPiece", piece }),
       updatePiece: (index, piece) => dispatch({ type: "updatePiece", index, piece }),
       removePiece: (index) => dispatch({ type: "removePiece", index }),

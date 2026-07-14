@@ -3,10 +3,43 @@
 import { useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useDraft } from "@/lib/draft/draft-context";
-import { optimize } from "@/lib/optimizer";
+import { optimizeMultiSheet, type CutPlan, type Sheet } from "@/lib/optimizer";
 import { CutPlanSvg } from "@/components/cut-plan-svg";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+
+function SheetResult({ sheet, plan, index, total }: { sheet: Sheet; plan: CutPlan; index: number; total: number }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center justify-between">
+        <h2 className="text-sm font-semibold">{total > 1 ? `Chapa ${index + 1} de ${total}` : "Chapa"}</h2>
+        <Badge className="h-auto shrink-0 bg-accent px-2.5 py-1 text-sm text-accent-foreground">
+          {plan.utilizationPct.toFixed(1)}%
+        </Badge>
+      </div>
+
+      <div className="overflow-hidden rounded-xl border border-border">
+        <CutPlanSvg sheet={sheet} plan={plan} className="h-auto w-full" />
+      </div>
+
+      {plan.offcuts.length > 0 && (
+        <ul className="flex flex-col gap-1.5">
+          {plan.offcuts.map((offcut, offcutIndex) => (
+            <li
+              key={offcutIndex}
+              className="flex items-center justify-between rounded-lg border border-border bg-card px-3 py-2 text-sm"
+            >
+              <span>Sobra {offcutIndex + 1}</span>
+              <span className="tabular-nums text-muted-foreground">
+                {Math.round(offcut.width)} × {Math.round(offcut.height)} mm
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 export default function ResultadoPage() {
   const router = useRouter();
@@ -23,16 +56,23 @@ export default function ResultadoPage() {
     }
   }, [hydrated, draft.sheet, draft.pieces.length, router]);
 
-  const plan = useMemo(() => {
+  const result = useMemo(() => {
     if (!draft.sheet || draft.pieces.length === 0) return null;
-    return optimize(draft.sheet, draft.pieces, draft.config);
+    return optimizeMultiSheet(draft.sheet, draft.pieces, draft.config);
   }, [draft.sheet, draft.pieces, draft.config]);
 
-  if (!draft.sheet || !plan) {
+  if (!draft.sheet || !result) {
     return <div className="flex flex-1 items-center justify-center text-muted-foreground">Carregando…</div>;
   }
 
-  const totalUnplaced = plan.unplacedPieces.reduce((sum, p) => sum + p.quantity, 0);
+  const sheetArea = draft.sheet.width * draft.sheet.height;
+  const totalSheetArea = sheetArea * result.plans.length;
+  const totalPlacedArea = result.plans.reduce(
+    (sum, plan) => sum + plan.placements.reduce((s, p) => s + p.width * p.height, 0),
+    0,
+  );
+  const overallPct = totalSheetArea > 0 ? (totalPlacedArea / totalSheetArea) * 100 : 0;
+  const totalUnplaced = result.unplacedPieces.reduce((sum, p) => sum + p.quantity, 0);
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 pt-4">
@@ -42,23 +82,25 @@ export default function ResultadoPage() {
           <p className="text-sm text-muted-foreground">
             {draft.sheet.width} × {draft.sheet.height} mm · {draft.sheet.material} {draft.sheet.thickness}mm
           </p>
+          {result.plans.length > 1 && (
+            <p className="text-sm font-medium">
+              {result.plans.length} chapas necessárias
+            </p>
+          )}
         </div>
         <Badge className="h-auto shrink-0 bg-accent px-3 py-1.5 text-base text-accent-foreground">
-          {plan.utilizationPct.toFixed(1)}%
+          {overallPct.toFixed(1)}%
         </Badge>
-      </div>
-
-      <div className="overflow-hidden rounded-xl border border-border">
-        <CutPlanSvg sheet={draft.sheet} plan={plan} className="h-auto w-full" />
       </div>
 
       {totalUnplaced > 0 && (
         <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-4">
           <p className="text-sm font-medium text-destructive">
-            {totalUnplaced} peça{totalUnplaced > 1 ? "s" : ""} não coube{totalUnplaced > 1 ? "ram" : ""} nessa chapa
+            {totalUnplaced} peça{totalUnplaced > 1 ? "s" : ""} não coube{totalUnplaced > 1 ? "ram" : ""} em nenhuma
+            chapa desse tamanho
           </p>
           <ul className="mt-2 flex flex-col gap-1 text-sm text-muted-foreground">
-            {plan.unplacedPieces.map((piece, index) => (
+            {result.unplacedPieces.map((piece, index) => (
               <li key={index}>
                 {piece.width} × {piece.height} mm × {piece.quantity}
                 {piece.label ? ` — ${piece.label}` : ""}
@@ -68,24 +110,11 @@ export default function ResultadoPage() {
         </div>
       )}
 
-      {plan.offcuts.length > 0 && (
-        <div>
-          <h2 className="text-sm font-semibold">Sobras aproveitáveis</h2>
-          <ul className="mt-2 flex flex-col gap-1.5">
-            {plan.offcuts.map((offcut, index) => (
-              <li
-                key={index}
-                className="flex items-center justify-between rounded-lg border border-border bg-card px-3 py-2 text-sm"
-              >
-                <span>Sobra {index + 1}</span>
-                <span className="tabular-nums text-muted-foreground">
-                  {Math.round(offcut.width)} × {Math.round(offcut.height)} mm
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <div className="flex flex-col gap-8">
+        {result.plans.map((plan, index) => (
+          <SheetResult key={index} sheet={draft.sheet!} plan={plan} index={index} total={result.plans.length} />
+        ))}
+      </div>
 
       <Button size="lg" className="mt-auto" onClick={() => router.push("/compartilhar")}>
         Compartilhar

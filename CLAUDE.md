@@ -27,9 +27,13 @@ registrada aqui.
   - `internal.ts` — implementação interna (não exportada pelo barrel):
     achatamento/ordenação FFD das peças, árvore guilhotina de retângulos
     livres (`pack`), classificação de sobras.
-  - `index.ts` — API pública: reexporta `types.ts` e a função
-    `optimize(sheet, pieces, config): CutPlan`, que orquestra `internal.ts`
-    e aplica o offset do `trimMargin` nas coordenadas de saída.
+  - `index.ts` — API pública: reexporta `types.ts` e as funções
+    `optimize(sheet, pieces, config): CutPlan` (uma chapa; orquestra
+    `internal.ts` e aplica o offset do `trimMargin`) e
+    `optimizeMultiSheet(sheet, pieces, config): MultiSheetPlan` (chama
+    `optimize()` repetidamente sobre `unplacedPieces` até tudo caber, usar
+    quantas chapas do mesmo tipo forem necessárias, ou identificar peças
+    que não cabem em nenhuma).
   - `test-helpers.ts` — utilitários só de teste: checagem cega (sem usar
     nada do algoritmo de produção) de sobreposição, limites da chapa e
     separabilidade guilhotina recursiva, usados para validar o invariante
@@ -130,6 +134,21 @@ registrada aqui.
 - **PNG exportado via canvas a partir do próprio SVG renderizado em tela**
   (mesmo componente `CutPlanSvg` pras telas de resultado e compartilhar,
   com/sem `watermarkText`) — sem duplicar a lógica de desenho.
+- **Multi-chapa implementado em 2026-07-14**, a pedido do usuário depois de
+  testar a Fase 2 (não esperava ver só uma chapa quando as peças não
+  cabiam numa só). `optimizeMultiSheet()` continua um pacote puro/testável
+  igual o resto do otimizador; `/resultado` e `/compartilhar` renderizam
+  um `CutPlanSvg` por chapa usada, com % agregado e rótulo "Chapa X de N".
+  `unplacedPieces` no nível do `MultiSheetPlan` só contém peças que não
+  cabem em NENHUMA chapa desse tamanho (maior que a própria chapa).
+- **`kerf`/`trimMargin`/`minOffcutSize` viraram campos ajustáveis** na tela
+  `/chapa` ("Configurações avançadas", recolhido por padrão), gravados em
+  `draft.config`. Motivo: o usuário testou 2 peças de 1200mm numa chapa de
+  2400mm esperando que coubessem lado a lado, e não tinha como saber que
+  os 10mm de refilo + 3mm de espessura de corte (antes hardcoded,
+  `DEFAULT_OPTIMIZER_CONFIG`) impediam isso. Os defaults continuam os
+  mesmos (kerf 3mm, refilo 10mm, sobra mínima 150mm) — só ficaram visíveis
+  e editáveis, incluindo poder zerar pra testar um cenário sem perda.
 
 ## Comandos
 
@@ -172,16 +191,20 @@ exemplos genéricos do briefing original (2200×3210, 1800×2600, 2000×3000):
       verificado (`npm run build && npm start`, servidor desligado).
 - [x] Estado do rascunho (`DraftProvider`) com persistência em `localStorage`,
       testado com reload completo da página.
-- [x] Tela `/chapa` — presets + personalizado + material/espessura.
+- [x] Tela `/chapa` — presets + personalizado + material/espessura +
+      configurações avançadas (kerf/trimMargin/minOffcutSize).
 - [x] Tela `/pecas` — adicionar/editar/remover peças, toggle de rotação.
-- [x] Tela `/resultado` — `CutPlanSvg` (peças, sobras hachuradas, %,
-      lista de sobras, aviso visível de peças não posicionadas).
-- [x] Tela `/compartilhar` — export PNG via canvas com marca d'água +
-      Web Share API (com fallback de download testado).
+- [x] Tela `/resultado` — `CutPlanSvg` por chapa (peças, sobras hachuradas,
+      % por chapa e agregado, lista de sobras, aviso visível de peças que
+      não coube em nenhuma chapa), suporte a múltiplas chapas.
+- [x] Tela `/compartilhar` — export PNG (uma imagem por chapa) via canvas
+      com marca d'água + Web Share API multi-arquivo (com fallback de
+      download individual por chapa testado).
+- [x] `optimizeMultiSheet()` no pacote otimizador — 5 testes Vitest.
 - [x] Fluxo completo testado no browser em viewport mobile (375px):
-      chapa → peças → resultado → compartilhar, incluindo caso com peças
-      não posicionadas.
-- [x] `npx tsc --noEmit`, `npm run lint`, `npm test` (15/15) e
+      chapa → peças → resultado → compartilhar, incluindo peça que não
+      coube em nenhuma chapa e cenário exigindo 3 chapas.
+- [x] `npx tsc --noEmit`, `npm run lint`, `npm test` (20/20) e
       `npm run build` limpos.
 - [ ] **Aguardando aprovação do usuário** dos critérios de aceite da Fase 2
       antes de avançar pra Fase 3.

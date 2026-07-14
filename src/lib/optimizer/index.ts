@@ -1,7 +1,10 @@
 export * from "./types";
 
-import type { CutPlan, Cut, OptimizerConfig, Piece, Sheet } from "./types";
+import type { CutPlan, Cut, MultiSheetPlan, OptimizerConfig, Piece, Sheet } from "./types";
 import { classifyFreeRects, flattenPieces, groupUnplaced, pack, sortDecreasing } from "./internal";
+
+/** Trava de segurança contra loop descontrolado — nenhum uso real da vidraçaria precisa de tantas chapas numa vez. */
+const MAX_SHEETS = 500;
 
 function offsetCut(cut: Cut, offset: number): Cut {
   return {
@@ -58,4 +61,43 @@ export function optimize(sheet: Sheet, pieces: Piece[], config: OptimizerConfig)
     utilizationPct,
     unplacedPieces: groupUnplaced(unplaced),
   };
+}
+
+function totalQuantity(pieces: Piece[]): number {
+  return pieces.reduce((sum, piece) => sum + piece.quantity, 0);
+}
+
+/**
+ * Distribui as peças em quantas chapas do mesmo tipo forem necessárias:
+ * roda `optimize()` numa chapa nova, e repete sobre `unplacedPieces` até
+ * tudo caber. Peças que não coube em nenhuma chapa vazia (maiores que a
+ * própria chapa em qualquer orientação) voltam em `unplacedPieces` sem
+ * gerar chapas em branco.
+ */
+export function optimizeMultiSheet(sheet: Sheet, pieces: Piece[], config: OptimizerConfig): MultiSheetPlan {
+  const plans: CutPlan[] = [];
+  let remaining = pieces;
+
+  while (remaining.length > 0 && totalQuantity(remaining) > 0) {
+    if (plans.length >= MAX_SHEETS) {
+      return { plans, unplacedPieces: remaining };
+    }
+
+    const plan = optimize(sheet, remaining, config);
+
+    if (plan.unplacedPieces.length === 0) {
+      plans.push(plan);
+      return { plans, unplacedPieces: [] };
+    }
+
+    if (totalQuantity(plan.unplacedPieces) === totalQuantity(remaining)) {
+      // Nenhuma peça coube nessa chapa vazia — não vai caber em nenhuma outra igual.
+      return { plans, unplacedPieces: plan.unplacedPieces };
+    }
+
+    plans.push(plan);
+    remaining = plan.unplacedPieces;
+  }
+
+  return { plans, unplacedPieces: [] };
 }
