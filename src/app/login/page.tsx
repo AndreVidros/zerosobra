@@ -22,9 +22,10 @@ function LoginForm() {
     setStatus("enviando");
 
     const supabase = createClient();
+    const redirectTo = `${window.location.origin}/auth/confirm?next=${encodeURIComponent(next)}`;
     const { error } = await supabase.auth.signInWithOtp({
       email,
-      options: { emailRedirectTo: next },
+      options: { emailRedirectTo: redirectTo },
     });
 
     setStatus(error ? "erro" : "enviado");

@@ -78,9 +78,16 @@ registrada aqui.
 - `src/lib/mercadopago/` — `client.ts` (`MercadoPagoConfig`),
   `webhook-signature.ts` (validação HMAC manual — o SDK não traz isso
   pronto).
-- `supabase/migrations/0001_auth_billing.sql` — schema + RLS + a função
-  `check_and_consume_quota()` (ver decisões abaixo). Roda manualmente no
-  SQL Editor do painel Supabase — não crio/aplico migrations no banco do
+- `supabase/migrations/0001_auth_billing.sql` (tabelas + RLS) e
+  `0002_auth_billing_functions.sql` (funções, incluindo
+  `check_and_consume_quota()` — ver decisões abaixo). Roda manualmente no
+  SQL Editor do painel Supabase, em dois arquivos separados de propósito:
+  o editor do painel tem uma proteção automática que tenta detectar
+  tabelas sem RLS e, numa versão anterior (schema + funções no mesmo
+  arquivo), confundiu o nome de uma variável `plpgsql` (`v_has_sub`) com
+  o nome de uma tabela e injetou um `ALTER TABLE` no meio de um corpo de
+  função `$$...$$`, corrompendo o script. Sem `create table` no arquivo
+  de funções, o bug não aparece. Não crio/aplico migrations no banco do
   usuário automaticamente.
 - `src/components/` — `cut-plan-svg.tsx` (desenho do plano, reusado em
   `/resultado`, `/compartilhar` e `/historico/[id]`), `sheet-preset-grid.tsx`,
@@ -185,14 +192,26 @@ registrada aqui.
 - **`@supabase/ssr` (não `@supabase/auth-helpers-nextjs`, que está
   obsoleto)**, com `@supabase/supabase-js` e `mercadopago` — os 3 pacotes
   novos da Fase 3, ambos no stack já aprovado (Supabase + Mercado Pago).
-- **Magic link usa `verifyOtp({ token_hash, type: "email" })` numa rota
-  própria (`/auth/confirm`), não `exchangeCodeForSession(code)`.** Esse
-  segundo método é do fluxo OAuth/PKCE e quebra com prefetch automático de
-  link em clientes de e-mail corporativos. **Requer configurar
-  manualmente** o template "Magic Link" no painel Supabase (Authentication
-  → Email Templates) pra apontar pra:
-  `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next={{ .RedirectTo }}`
-  em vez do `{{ .ConfirmationURL }}` padrão. Sem isso o login não funciona.
+- **Magic link usa o fluxo padrão do Supabase (`code` + `exchangeCodeForSession`),
+  não `verifyOtp({ token_hash })` como planejado inicialmente.** O plano
+  original era customizar o template "Magic Link" no painel (Authentication
+  → Email Templates) pra usar `token_hash` em vez de `{{ .ConfirmationURL }}`
+  — mais robusto contra prefetch automático de link em clientes de e-mail
+  corporativos. **Mas a Supabase bloqueia customização de template no plano
+  free** (retorna 400: "Email template modification is not available for
+  free tier projects using the default email provider") a menos que o
+  projeto tenha SMTP próprio configurado ou seja plano pago — não é o caso
+  agora. `/auth/confirm/route.ts` suporta os dois formatos (`code` via
+  `exchangeCodeForSession`, e `token_hash`/`type` via `verifyOtp`, esse
+  último pronto pra quando o template puder ser customizado no futuro).
+  **Cuidado que já pegou a gente**: `emailRedirectTo` precisa ser uma URL
+  absoluta (`${origin}/auth/confirm?next=...`), não um path relativo — um
+  path relativo faz o redirect pós-login falhar silenciosamente.
+- **`uri_allow_list` do projeto Supabase precisa incluir
+  `http://localhost:3000/**`** (Authentication → URL Configuration) —
+  sem isso, o Supabase recusa redirecionar de volta pro app depois do
+  login, mesmo com o `site_url` certo. Ajustado via Management API com
+  aprovação explícita do usuário (é uma configuração de segurança).
 - **`getClaims()` em vez de `getUser()` no middleware** (`src/lib/supabase/middleware.ts`) —
   é a recomendação atual da Supabase (2026). Valida o JWT localmente sem
   round-trip de rede se o projeto usa chaves de assinatura assimétricas;
@@ -330,13 +349,19 @@ exemplos genéricos do briefing original (2200×3210, 1800×2600, 2000×3000):
 - [x] `npx tsc --noEmit`, `npm run lint`, `npm test` (20/20) e
       `npm run build` limpos (rotas do fluxo viraram dinâmicas — ver
       decisão acima).
-- [ ] **Bloqueado em credenciais reais** — aguardando o usuário:
-      1. Preencher `.env.local` com as credenciais do projeto Supabase
-         já existente (`.env.local.example` documenta os nomes).
-      2. Customizar o template de e-mail "Magic Link" no painel Supabase
-         (ver decisão técnica acima — sem isso o login não funciona).
-      3. Criar a sandbox Mercado Pago (conta seller + buyer de teste) e
-         preencher `MP_ACCESS_TOKEN`/`MP_WEBHOOK_SECRET`.
+- [x] `.env.local` preenchido com as credenciais reais do projeto Supabase
+      do usuário (URL + chaves novo formato `sb_publishable_`/`sb_secret_`).
+- [x] Migrations rodadas com sucesso no SQL Editor do painel (em duas
+      partes — ver decisão acima).
+- [x] `uri_allow_list` do Supabase ajustado pra permitir redirect de volta
+      pro app após o login (`http://localhost:3000/**`).
+- [x] Fluxo de magic link corrigido pro formato padrão (`code`, não
+      `token_hash`) por causa do bloqueio de customização de template no
+      plano free — ver decisão técnica acima.
+- [ ] Login testado de ponta a ponta pelo usuário com e-mail real (em
+      andamento).
+- [ ] **Ainda falta**: criar a sandbox Mercado Pago (conta seller + buyer
+      de teste) e preencher `MP_ACCESS_TOKEN`/`MP_WEBHOOK_SECRET`.
 - [ ] Testar fim-a-fim: anônimo → estoura free tier → login → paywall →
       pagamento sandbox → plano liberado (critério de aceite da Fase 3).
 
