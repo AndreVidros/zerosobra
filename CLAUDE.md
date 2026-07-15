@@ -212,6 +212,31 @@ registrada aqui.
   sem isso, o Supabase recusa redirecionar de volta pro app depois do
   login, mesmo com o `site_url` certo. Ajustado via Management API com
   aprovação explícita do usuário (é uma configuração de segurança).
+- **A primeira tentativa de rodar a migration "teve sucesso" no SQL
+  Editor do painel mas não criou nenhuma tabela de verdade** (confirmado
+  via `Table Editor` mostrando "No tables or views" e via consulta direta
+  em `information_schema.tables`). Causa exata não identificada (possível
+  projeto/branch diferente do configurado no `.env.local`). Resolvido
+  rodando a migration direto via Management API
+  (`POST /v1/projects/{ref}/database/query`) contra o projeto certo, com
+  token de acesso pessoal fornecido e aprovado explicitamente pelo
+  usuário pra essa tarefa pontual (revogável depois em
+  supabase.com/dashboard/account/tokens). **Sempre confirmar no Table
+  Editor** depois de rodar SQL manualmente no painel, não confiar só na
+  mensagem de sucesso da tela.
+- **SMTP próprio (Resend) configurado no Supabase** — o provedor de
+  e-mail embutido do Supabase (usado por padrão) tem um limite de envio
+  baixíssimo (poucos e-mails/hora), insuficiente mesmo pra teste. Resend
+  tem plano grátis (100 e-mails/dia) e foi configurado via Management API
+  (`smtp_host`/`smtp_port`/`smtp_user`/`smtp_pass`/`smtp_sender_name`/
+  `smtp_admin_email`, com aprovação explícita do usuário). **Cuidado**:
+  sem verificar um domínio próprio no Resend, o remetente
+  `onboarding@resend.dev` só entrega pro mesmo e-mail cadastrado na conta
+  Resend — qualquer outro destinatário falha com "Error sending
+  confirmation email". Configurar domínio próprio quando for pra
+  produção de verdade. Como bônus, SMTP próprio também desbloqueou a
+  customização do template "Magic Link" (só disponível com SMTP próprio
+  ou plano pago), então o fluxo `token_hash`/`verifyOtp` já está ativo.
 - **`getClaims()` em vez de `getUser()` no middleware** (`src/lib/supabase/middleware.ts`) —
   é a recomendação atual da Supabase (2026). Valida o JWT localmente sem
   round-trip de rede se o projeto usa chaves de assinatura assimétricas;
@@ -351,15 +376,17 @@ exemplos genéricos do briefing original (2200×3210, 1800×2600, 2000×3000):
       decisão acima).
 - [x] `.env.local` preenchido com as credenciais reais do projeto Supabase
       do usuário (URL + chaves novo formato `sb_publishable_`/`sb_secret_`).
-- [x] Migrations rodadas com sucesso no SQL Editor do painel (em duas
-      partes — ver decisão acima).
+- [x] Migrations rodadas com sucesso (ver decisão sobre o SQL Editor do
+      painel abaixo — a primeira tentativa "teve sucesso" na tela mas não
+      criou nada de verdade; rodei via Management API pra confirmar).
 - [x] `uri_allow_list` do Supabase ajustado pra permitir redirect de volta
       pro app após o login (`http://localhost:3000/**`).
 - [x] Fluxo de magic link corrigido pro formato padrão (`code`, não
       `token_hash`) por causa do bloqueio de customização de template no
       plano free — ver decisão técnica acima.
-- [ ] Login testado de ponta a ponta pelo usuário com e-mail real (em
-      andamento).
+- [x] Login testado de ponta a ponta pelo usuário com e-mail real
+      (2026-07-14) — funcionou após configurar SMTP próprio (ver decisão
+      abaixo).
 - [ ] **Ainda falta**: criar a sandbox Mercado Pago (conta seller + buyer
       de teste) e preencher `MP_ACCESS_TOKEN`/`MP_WEBHOOK_SECRET`.
 - [ ] Testar fim-a-fim: anônimo → estoura free tier → login → paywall →
