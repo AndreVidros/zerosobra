@@ -7,9 +7,10 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-data);
+  --font-display: var(--font-display);
+  --font-heading: var(--font-display);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -49,44 +50,46 @@
 }
 
 /*
- * Paleta Zero Sobra: grafite + azul-petróleo + acento âmbar.
+ * Paleta Zero Sobra: grafite + azul-petróleo + acento âmbar, sobre um
+ * fundo "papel vegetal" (não cinza frio de SaaS genérico) — referência às
+ * pranchetas de desenho técnico/corte que um vidraceiro já conhece.
  * Tema claro é o padrão (não escuro) de propósito: tela escura sob luz
  * forte de loja/oficina perde contraste com reflexo; fundo claro com texto
  * bem escuro lê melhor nessas condições. O bloco .dark fica pronto pra um
  * toggle futuro, mas não é ativado por padrão nesta fase.
  */
 :root {
-  --background: #f6f7f8;
+  --background: #f5f2ea;
   --foreground: #1c2128;
-  --card: #ffffff;
+  --card: #fffdf9;
   --card-foreground: #1c2128;
-  --popover: #ffffff;
+  --popover: #fffdf9;
   --popover-foreground: #1c2128;
   --primary: #0b5566;
   --primary-foreground: #ffffff;
-  --secondary: #e9edee;
+  --secondary: #ebe6d9;
   --secondary-foreground: #1c2128;
-  --muted: #eef1f2;
-  --muted-foreground: #5b6470;
+  --muted: #ebe6d9;
+  --muted-foreground: #6b6558;
   --accent: #e8a33d;
   --accent-foreground: #1c2128;
   --destructive: #c4372e;
-  --border: #e1e5e7;
-  --input: #e1e5e7;
+  --border: #ddd6c4;
+  --input: #ddd6c4;
   --ring: #0b5566;
   --chart-1: #0b5566;
   --chart-2: #137a8f;
   --chart-3: #4fa9bb;
   --chart-4: #e8a33d;
   --chart-5: #c97b1f;
-  --radius: 0.625rem;
-  --sidebar: #ffffff;
+  --radius: 0.5rem;
+  --sidebar: #fffdf9;
   --sidebar-foreground: #1c2128;
   --sidebar-primary: #0b5566;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #eef1f2;
+  --sidebar-accent: #ebe6d9;
   --sidebar-accent-foreground: #1c2128;
-  --sidebar-border: #e1e5e7;
+  --sidebar-border: #ddd6c4;
   --sidebar-ring: #0b5566;
 }
 
@@ -133,5 +136,11 @@
   }
   html {
     @apply font-sans;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display;
+    letter-spacing: -0.01em;
   }
 }

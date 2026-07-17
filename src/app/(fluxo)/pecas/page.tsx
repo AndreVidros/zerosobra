@@ -79,7 +79,7 @@ export default function PecasPage() {
               className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3"
             >
               <div className="flex flex-col">
-                <span className="font-medium tabular-nums">
+                <span className="font-mono text-sm font-medium tabular-nums">
                   {piece.width} × {piece.height} mm{" "}
                   <span className="font-normal text-muted-foreground">× {piece.quantity}</span>
                 </span>

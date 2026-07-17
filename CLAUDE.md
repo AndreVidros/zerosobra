@@ -158,6 +158,31 @@ registrada aqui.
   do `next/font` registrada em `layout.tsx`) por `--font-sans: var(--font-sans)`
   (circular/quebrado — cai no fallback serif do browser). Sempre conferir
   esse mapeamento depois de rodar `shadcn add`/`init`.
+- **Redesign de 2026-07-14** (pedido do usuário, guiado pela skill
+  `frontend-design`): tipografia trocou de Geist (padrão do scaffold)
+  pra três papéis deliberados — **Space Grotesk** (títulos/voz da marca,
+  `--font-display`), **IBM Plex Sans** (corpo/UI, `--font-sans`) e **IBM
+  Plex Mono** (`--font-mono`, aplicado a toda medida/número — mm, %,
+  qtd — em `/chapa`, `/pecas`, `/resultado`, `/compartilhar` e dentro do
+  próprio `CutPlanSvg`). A ideia: números são dado técnico, não texto
+  corrido, e a mono reforça isso visualmente sem precisar de cor/ícone.
+  Fundo mudou de cinza frio (`#f6f7f8`) pra "papel vegetal" quente
+  (`#f5f2ea`) — referência a prancheta de desenho técnico, ainda claro o
+  bastante pra legibilidade sob luz de loja (não muda a decisão de tema
+  claro acima, só a temperatura da cor).
+- **Seleção de tamanho/material/espessura da chapa virou `Select`**
+  (`src/components/ui/select.tsx`, shadcn), substituindo a grade de
+  cards de preset (`sheet-preset-grid.tsx`, removido) — pedido do
+  usuário por algo "mais simples". Padrão unificado nos três campos:
+  opções comuns + item "Outro(a)…" que revela um input de texto/número
+  pra valor customizado, em vez de só o tamanho ter uma via de escape
+  personalizada.
+- **`SheetShapePreview` (`src/components/sheet-shape-preview.tsx`)** —
+  elemento novo em `/chapa`: miniatura cotada (linhas de cota + medida em
+  Plex Mono) com a proporção real da chapa escolhida, atualiza ao vivo
+  conforme o tamanho muda. É o mesmo vocabulário visual de desenho
+  técnico do `CutPlanSvg` de `/resultado`, só que como confirmação
+  imediata da escolha em vez do plano de corte em si.
 - **Sem histórico de planos na Fase 2** — `DraftProvider` guarda só o
   rascunho *corrente* em `localStorage`. Múltiplos planos salvos é Fase 3
   (`cut_plans` no Supabase).

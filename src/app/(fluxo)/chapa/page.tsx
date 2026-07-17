@@ -5,12 +5,18 @@ import { useRouter } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import { useDraft } from "@/lib/draft/draft-context";
 import { DEFAULT_OPTIMIZER_CONFIG } from "@/lib/optimizer";
-import { SheetPresetGrid, type SheetPreset } from "@/components/sheet-preset-grid";
+import { SheetShapePreview } from "@/components/sheet-shape-preview";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+
+interface SheetPreset {
+  width: number;
+  height: number;
+}
 
 const PRESETS: SheetPreset[] = [
   { width: 2400, height: 3300 },
@@ -20,18 +26,29 @@ const PRESETS: SheetPreset[] = [
   { width: 2400, height: 3210 },
 ];
 
+const CUSTOM_SIZE = "personalizado";
+const OUTRO = "outro";
+
+function presetKey(preset: SheetPreset): string {
+  return `${preset.width}x${preset.height}`;
+}
+
 const MATERIAIS_COMUNS = ["Incolor", "Fumê", "Verde", "Bronze"];
-const ESPESSURAS_COMUNS = [4, 6, 8, 10, 12];
+const ESPESSURAS_COMUNS = ["4", "6", "8", "10", "12"];
 
 export default function ChapaPage() {
   const router = useRouter();
   const { draft, setSheet, setConfig, hydrated } = useDraft();
 
-  const [custom, setCustom] = useState(false);
-  const [width, setWidth] = useState("");
-  const [height, setHeight] = useState("");
-  const [thickness, setThickness] = useState("");
-  const [material, setMaterial] = useState("");
+  const [sizeChoice, setSizeChoice] = useState<string>(presetKey(PRESETS[0]));
+  const [width, setWidth] = useState(String(PRESETS[0].width));
+  const [height, setHeight] = useState(String(PRESETS[0].height));
+
+  const [materialChoice, setMaterialChoice] = useState<string>(MATERIAIS_COMUNS[0]);
+  const [material, setMaterial] = useState(MATERIAIS_COMUNS[0]);
+
+  const [thicknessChoice, setThicknessChoice] = useState<string>(ESPESSURAS_COMUNS[2]);
+  const [thickness, setThickness] = useState(ESPESSURAS_COMUNS[2]);
 
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [kerf, setKerf] = useState(String(DEFAULT_OPTIMIZER_CONFIG.kerf));
@@ -42,17 +59,44 @@ export default function ChapaPage() {
   useEffect(() => {
     if (!hydrated) return;
     if (draft.sheet) {
+      const match = PRESETS.find((p) => p.width === draft.sheet!.width && p.height === draft.sheet!.height);
+      setSizeChoice(match ? presetKey(match) : CUSTOM_SIZE);
       setWidth(String(draft.sheet.width));
       setHeight(String(draft.sheet.height));
-      setThickness(String(draft.sheet.thickness));
+
+      const materialMatch = MATERIAIS_COMUNS.includes(draft.sheet.material);
+      setMaterialChoice(materialMatch ? draft.sheet.material : OUTRO);
       setMaterial(draft.sheet.material);
-      setCustom(!PRESETS.some((p) => p.width === draft.sheet!.width && p.height === draft.sheet!.height));
+
+      const thicknessStr = String(draft.sheet.thickness);
+      const thicknessMatch = ESPESSURAS_COMUNS.includes(thicknessStr);
+      setThicknessChoice(thicknessMatch ? thicknessStr : OUTRO);
+      setThickness(thicknessStr);
     }
     setKerf(String(draft.config.kerf));
     setTrimMargin(String(draft.config.trimMargin));
     setMinOffcutSize(String(draft.config.minOffcutSize));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated]);
+
+  function handleSizeChoice(value: string) {
+    setSizeChoice(value);
+    if (value === CUSTOM_SIZE) return;
+    const preset = PRESETS.find((p) => presetKey(p) === value);
+    if (!preset) return;
+    setWidth(String(preset.width));
+    setHeight(String(preset.height));
+  }
+
+  function handleMaterialChoice(value: string) {
+    setMaterialChoice(value);
+    if (value !== OUTRO) setMaterial(value);
+  }
+
+  function handleThicknessChoice(value: string) {
+    setThicknessChoice(value);
+    if (value !== OUTRO) setThickness(value);
+  }
 
   const widthNum = Number(width);
   const heightNum = Number(height);
@@ -77,12 +121,6 @@ export default function ChapaPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kerfNum, trimMarginNum, minOffcutSizeNum, configValid]);
 
-  function selectPreset(preset: SheetPreset) {
-    setCustom(false);
-    setWidth(String(preset.width));
-    setHeight(String(preset.height));
-  }
-
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 pt-4">
       <div>
@@ -90,98 +128,112 @@ export default function ChapaPage() {
         <p className="text-sm text-muted-foreground">Escolha o tamanho e o material da chapa de vidro.</p>
       </div>
 
-      <SheetPresetGrid
-        presets={PRESETS}
-        selectedWidth={!custom ? widthNum : null}
-        selectedHeight={!custom ? heightNum : null}
-        customActive={custom}
-        onSelect={selectPreset}
-        onSelectCustom={() => setCustom(true)}
-      />
+      <Card>
+        <CardContent className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="size">Tamanho</Label>
+            <Select value={sizeChoice} onValueChange={handleSizeChoice}>
+              <SelectTrigger id="size" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PRESETS.map((preset) => (
+                  <SelectItem key={presetKey(preset)} value={presetKey(preset)}>
+                    {preset.width} × {preset.height} mm
+                  </SelectItem>
+                ))}
+                <SelectItem value={CUSTOM_SIZE}>Personalizado…</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
 
-      {custom && (
-        <div className="grid grid-cols-2 gap-3">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="width">Largura (mm)</Label>
-            <Input
-              id="width"
-              type="number"
-              inputMode="decimal"
-              value={width}
-              onChange={(e) => setWidth(e.target.value)}
-              placeholder="ex: 2400"
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="height">Altura (mm)</Label>
-            <Input
-              id="height"
-              type="number"
-              inputMode="decimal"
-              value={height}
-              onChange={(e) => setHeight(e.target.value)}
-              placeholder="ex: 3300"
-            />
-          </div>
-        </div>
-      )}
+          {sizeChoice === CUSTOM_SIZE && (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="width">Largura (mm)</Label>
+                <Input
+                  id="width"
+                  type="number"
+                  inputMode="decimal"
+                  value={width}
+                  onChange={(e) => setWidth(e.target.value)}
+                  placeholder="ex: 2400"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="height">Altura (mm)</Label>
+                <Input
+                  id="height"
+                  type="number"
+                  inputMode="decimal"
+                  value={height}
+                  onChange={(e) => setHeight(e.target.value)}
+                  placeholder="ex: 3300"
+                />
+              </div>
+            </div>
+          )}
+
+          {widthNum > 0 && heightNum > 0 && (
+            <div className="flex items-center justify-center rounded-lg bg-muted/50 py-3">
+              <SheetShapePreview width={widthNum} height={heightNum} className="h-[150px] w-full max-w-[220px]" />
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="material">Material</Label>
-            <Input
-              id="material"
-              value={material}
-              onChange={(e) => setMaterial(e.target.value)}
-              placeholder="ex: Incolor"
-            />
-            <div className="flex flex-wrap gap-2 pt-1">
-              {MATERIAIS_COMUNS.map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setMaterial(m)}
-                  className={cn(
-                    "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-                    material === m
-                      ? "border-primary bg-primary/10 text-primary"
-                      : "border-border text-muted-foreground hover:border-primary/50",
-                  )}
-                >
-                  {m}
-                </button>
-              ))}
-            </div>
+            <Select value={materialChoice} onValueChange={handleMaterialChoice}>
+              <SelectTrigger id="material" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {MATERIAIS_COMUNS.map((m) => (
+                  <SelectItem key={m} value={m}>
+                    {m}
+                  </SelectItem>
+                ))}
+                <SelectItem value={OUTRO}>Outro…</SelectItem>
+              </SelectContent>
+            </Select>
+            {materialChoice === OUTRO && (
+              <Input
+                value={material}
+                onChange={(e) => setMaterial(e.target.value)}
+                placeholder="ex: Laminado"
+                className="mt-1"
+              />
+            )}
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="thickness">Espessura (mm)</Label>
-            <Input
-              id="thickness"
-              type="number"
-              inputMode="decimal"
-              value={thickness}
-              onChange={(e) => setThickness(e.target.value)}
-              placeholder="ex: 8"
-            />
-            <div className="flex flex-wrap gap-2 pt-1">
-              {ESPESSURAS_COMUNS.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setThickness(String(t))}
-                  className={cn(
-                    "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-                    thickness === String(t)
-                      ? "border-primary bg-primary/10 text-primary"
-                      : "border-border text-muted-foreground hover:border-primary/50",
-                  )}
-                >
-                  {t}mm
-                </button>
-              ))}
-            </div>
+            <Label htmlFor="thickness">Espessura</Label>
+            <Select value={thicknessChoice} onValueChange={handleThicknessChoice}>
+              <SelectTrigger id="thickness" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {ESPESSURAS_COMUNS.map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {t} mm
+                  </SelectItem>
+                ))}
+                <SelectItem value={OUTRO}>Outra…</SelectItem>
+              </SelectContent>
+            </Select>
+            {thicknessChoice === OUTRO && (
+              <Input
+                type="number"
+                inputMode="decimal"
+                value={thickness}
+                onChange={(e) => setThickness(e.target.value)}
+                placeholder="mm"
+                className="mt-1"
+              />
+            )}
           </div>
         </CardContent>
       </Card>
@@ -237,7 +289,7 @@ export default function ChapaPage() {
       </div>
 
       <Button size="lg" disabled={!sheetValid} onClick={() => router.push("/pecas")} className="mt-auto">
-        Próximo
+        Adicionar peças
       </Button>
     </div>
   );

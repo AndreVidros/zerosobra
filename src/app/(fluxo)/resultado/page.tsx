@@ -15,7 +15,7 @@ function SheetResult({ sheet, plan, index, total }: { sheet: Sheet; plan: CutPla
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold">{total > 1 ? `Chapa ${index + 1} de ${total}` : "Chapa"}</h2>
-        <Badge className="h-auto shrink-0 bg-accent px-2.5 py-1 text-sm text-accent-foreground">
+        <Badge className="h-auto shrink-0 bg-accent px-2.5 py-1 font-mono text-sm tabular-nums text-accent-foreground">
           {plan.utilizationPct.toFixed(1)}%
         </Badge>
       </div>
@@ -32,7 +32,7 @@ function SheetResult({ sheet, plan, index, total }: { sheet: Sheet; plan: CutPla
               className="flex items-center justify-between rounded-lg border border-border bg-card px-3 py-2 text-sm"
             >
               <span>Sobra {offcutIndex + 1}</span>
-              <span className="tabular-nums text-muted-foreground">
+              <span className="font-mono tabular-nums text-muted-foreground">
                 {Math.round(offcut.width)} × {Math.round(offcut.height)} mm
               </span>
             </li>
@@ -92,7 +92,7 @@ export default function ResultadoPage() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Resultado</h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="font-mono text-sm tabular-nums text-muted-foreground">
             {draft.sheet.width} × {draft.sheet.height} mm · {draft.sheet.material} {draft.sheet.thickness}mm
           </p>
           {result.plans.length > 1 && (
@@ -101,7 +101,7 @@ export default function ResultadoPage() {
             </p>
           )}
         </div>
-        <Badge className="h-auto shrink-0 bg-accent px-3 py-1.5 text-base text-accent-foreground">
+        <Badge className="h-auto shrink-0 bg-accent px-3 py-1.5 font-mono text-base tabular-nums text-accent-foreground">
           {overallPct.toFixed(1)}%
         </Badge>
       </div>
@@ -114,7 +114,7 @@ export default function ResultadoPage() {
           </p>
           <ul className="mt-2 flex flex-col gap-1 text-sm text-muted-foreground">
             {result.unplacedPieces.map((piece, index) => (
-              <li key={index}>
+              <li key={index} className="font-mono tabular-nums">
                 {piece.width} × {piece.height} mm × {piece.quantity}
                 {piece.label ? ` — ${piece.label}` : ""}
               </li>

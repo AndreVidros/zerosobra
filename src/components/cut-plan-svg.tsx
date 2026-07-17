@@ -59,7 +59,7 @@ export function CutPlanSvg({ sheet, plan, watermarkText, className }: CutPlanSvg
       className={className}
       role="img"
       aria-label={`Plano de corte com ${plan.utilizationPct.toFixed(1)}% de aproveitamento`}
-      style={{ fontFamily: "system-ui, -apple-system, sans-serif" }}
+      style={{ fontFamily: "var(--font-body), system-ui, sans-serif" }}
     >
       <defs>
         <pattern
@@ -69,7 +69,7 @@ export function CutPlanSvg({ sheet, plan, watermarkText, className }: CutPlanSvg
           patternTransform="rotate(45)"
           patternUnits="userSpaceOnUse"
         >
-          <rect width={hatchSize} height={hatchSize} fill="#eef1f2" />
+          <rect width={hatchSize} height={hatchSize} fill="#ebe6d9" />
           <line x1="0" y1="0" x2="0" y2={hatchSize} stroke="#e8a33d" strokeWidth={hatchSize * 0.22} opacity={0.6} />
         </pattern>
       </defs>
@@ -113,6 +113,7 @@ export function CutPlanSvg({ sheet, plan, watermarkText, className }: CutPlanSvg
                   fontSize={dimFontSize}
                   fill="#ffffff"
                   opacity={0.85}
+                  fontFamily="var(--font-data), monospace"
                 >
                   {placement.width} × {placement.height}
                   {placement.rotated ? " ↻" : ""}
@@ -137,7 +138,7 @@ export function CutPlanSvg({ sheet, plan, watermarkText, className }: CutPlanSvg
               width={offcut.width}
               height={offcut.height}
               fill="url(#zs-offcut-hatch)"
-              stroke="#c9cdd0"
+              stroke="#ddd6c4"
               strokeWidth={strokeWidth}
             />
             {showText && (
@@ -148,7 +149,8 @@ export function CutPlanSvg({ sheet, plan, watermarkText, className }: CutPlanSvg
                 dominantBaseline="middle"
                 fontSize={dimFontSize}
                 fontWeight={600}
-                fill="#5b6470"
+                fill="#6b6558"
+                fontFamily="var(--font-data), monospace"
               >
                 {offcut.width} × {offcut.height}
               </text>
